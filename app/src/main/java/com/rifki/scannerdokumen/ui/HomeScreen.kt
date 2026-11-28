@@ -89,6 +89,7 @@ fun HomeScreen(
     onImportImage: () -> Unit,
     onImportFile: () -> Unit,
     onAddPage: () -> Unit,
+    onEditPages: () -> Unit,
     onDeletePage: (String) -> Unit,
     onClearPages: () -> Unit,
     onSavePdf: () -> Unit,
@@ -105,6 +106,9 @@ fun HomeScreen(
                 title = { Text("Scan Dokumen") },
                 actions = {
                     if (pages.isNotEmpty()) {
+                        IconButton(onClick = onEditPages) {
+                            Icon(Icons.Default.Edit, contentDescription = "Edit halaman")
+                        }
                         IconButton(onClick = onClearPages) {
                             Icon(Icons.Default.DeleteSweep, contentDescription = "Hapus semua halaman")
                         }
@@ -148,6 +152,7 @@ fun HomeScreen(
                 onImportImage = onImportImage,
                 onImportFile = onImportFile,
                 onAddPage = onAddPage,
+                onEditPages = onEditPages,
                 onDeletePage = onDeletePage,
                 onSavePdf = onSavePdf,
                 onShareDocument = onShareDocument,
@@ -188,6 +193,7 @@ private fun HomeTab(
     onImportImage: () -> Unit,
     onImportFile: () -> Unit,
     onAddPage: () -> Unit,
+    onEditPages: () -> Unit,
     onDeletePage: (String) -> Unit,
     onSavePdf: () -> Unit,
     onShareDocument: (ScanDocument) -> Unit,
@@ -252,6 +258,7 @@ private fun HomeTab(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onAddPage) { Text("+ Tambah") }
+            TextButton(onClick = onEditPages, enabled = pages.isNotEmpty()) { Text("Edit") }
             TextButton(onClick = onSavePdf, enabled = pages.isNotEmpty()) { Text("Simpan PDF") }
         }
 

@@ -172,6 +172,29 @@ fn filter_near(points: &[(f32, f32)], tolerance: f32) -> Vec<(f32, f32)> {
         .collect()
 }
 
+/// Iteratif: ambil hanya titik yang dekat dengan garis hasil fit sebelumnya, lalu
+/// fit ulang. Ini jauh lebih tahan terhadap garis teks / bayangan di sekitar kertas.
+fn polish_line(points: &[(f32, f32)], initial: (f32, f32), tolerance: f32) -> (f32, f32) {
+    let mut fit = initial;
+    for _ in 0..3 {
+        let near: Vec<(f32, f32)> = points
+            .iter()
+            .copied()
+            .filter(|(x, y)| (y - (fit.0 * x + fit.1)).abs() <= tolerance)
+            .collect();
+        if near.len() < 8 {
+            break;
+        }
+        let Some(next) = theil_sen(&near) else { break };
+        let settled = (next.0 - fit.0).abs() < 1e-5 && (next.1 - fit.1).abs() < 1e-3;
+        fit = next;
+        if settled {
+            break;
+        }
+    }
+    fit
+}
+
 fn is_valid_quad(pts: &[Point; 4], w: f32, h: f32) -> bool {
     if polygon_area(pts) < 0.18 * w * h {
         return false;
@@ -203,7 +226,7 @@ pub fn detect_quad(jpeg: &[u8]) -> Result<Quad, String> {
     let img = load_from_memory_with_format(jpeg, ImageFormat::Jpeg)
         .map_err(|e| format!("Gagal membaca gambar: {}", e))?;
     let full = img.to_luma8();
-    let (gray, _) = downscale_gray(&full, 900);
+    let (gray, _) = downscale_gray(&full, 1200);
     let blurred = gaussian_blur(&gray, 2);
     let edges = sobel(&blurred);
     let w = edges.w as f32;
@@ -278,10 +301,10 @@ pub fn detect_quad(jpeg: &[u8]) -> Result<Quad, String> {
         return Ok(fallback());
     }
 
-    let left_fit = theil_sen(&filter_near(&left, w * 0.12));
-    let right_fit = theil_sen(&filter_near(&right, w * 0.12));
-    let top_fit = theil_sen(&filter_near(&top, h * 0.12));
-    let bottom_fit = theil_sen(&filter_near(&bottom, h * 0.12));
+    let left_fit = theil_sen(&filter_near(&left, w * 0.15)).map(|f| polish_line(&left, f, w * 0.05));
+    let right_fit = theil_sen(&filter_near(&right, w * 0.15)).map(|f| polish_line(&right, f, w * 0.05));
+    let top_fit = theil_sen(&filter_near(&top, h * 0.15)).map(|f| polish_line(&top, f, h * 0.05));
+    let bottom_fit = theil_sen(&filter_near(&bottom, h * 0.15)).map(|f| polish_line(&bottom, f, h * 0.05));
     let (Some(ll), Some(rl), Some(tt), Some(bb)) =
         (left_fit, right_fit, top_fit, bottom_fit)
     else {

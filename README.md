@@ -4,8 +4,11 @@ Aplikasi Android untuk memindai dokumen (khususnya laprak) seperti CamScanner, t
 
 ## Fitur
 
-- Auto-deteksi 4 sudut kertas langsung di preview kamera (overlay kuning)
+- Auto-deteksi 4 sudut kertas langsung di preview kamera (overlay kuning), koordinatnya dipetakan dengan matrix resmi CameraX supaya **kotak di preview = hasil crop setelah foto**
+- Deteksi tepi lebih presisi: line-fit iteratif dan analisis frame resolusi lebih tinggi
 - Crop manual: 4 titik sudut bisa di-drag kalau deteksi otomatis kurang pas
+- Tombol **Edit** membuka editor halaman: tambah foto/galeri, hapus halaman (undo), putar kiri/kanan, dan crop ulang per halaman
+- Tombol **Tambah** di hasil pindai langsung lanjut ambil foto berikutnya tanpa balik ke Beranda
 - Perspective warp (kertas miring diluruskan jadi persegi)
 - Filter: warna asli, abu-abu, kontras, biner, dan warna tajam
 - Multi-halaman: tambah/hapus halaman, urut sesuai urutan scan
@@ -38,18 +41,9 @@ Kenapa Rust? Bagian image processing dan PDF writer murni Rust, tanpa dependency
 
 ## Prasyarat
 
-Toolchain sudah terinstall **portable** di mesin ini (tanpa admin; Android Studio tidak wajib ada):
+Butuh JDK 17, Android SDK Platform 35 + build-tools 35.0.0 + NDK 26.3.11579264, Rust + keempat target Android (`rustup target add armv7-linux-androideabi aarch64-linux-android i686-linux-android x86_64-linux-android`), dan Python untuk linker wrapper. Android Studio **tidak wajib**, toolchain boleh portable.
 
-| Komponen | Lokasi |
-| --- | --- |
-| JDK 17.0.21 | `E:\DevTools\jdk17\jdk-17.0.21.1+2` |
-| Gradle 8.7 | `E:\DevTools\gradle\gradle-8.7` (wrapper sudah ada di proyek) |
-| Rust 1.100 + 4 target Android | `E:\DevTools\cargo`, `E:\DevTools\rustup` |
-| MinGW-w64 (linker host) | `E:\DevTools\mingw\mingw64` |
-| Android SDK 35 + build-tools 35.0.0 + NDK 26.3.11579264 | `E:\AndroidSdk` |
-| Flutter 3.50.1 (stable) + Dart 3.14 — opsional, app ini **tidak** pakai Flutter | `E:\DevTools\flutter` (`PUB_CACHE=E:\DevTools\pub-cache`) |
-
-Kalau mau pasang ulang di mesin lain, yang dibutuhkan: JDK 17, Android SDK Platform 35, build-tools 35.0.0, NDK 26.3.11579264, Rust + keempat target Android (`rustup target add armv7-linux-androideabi aarch64-linux-android i686-linux-android x86_64-linux-android`), dan Python untuk linker wrapper.
+`build.bat` di root proyek otomatis men-set `JAVA_HOME`, `ANDROID_HOME`, `RUSTUP_HOME`, `CARGO_HOME`, dan `PATH`. Sesuaikan path di dalam file itu dengan lokasi toolchain di mesin masing-masing — path lokal sengaja tidak ditulis di README ini.
 
 > **Penting (Windows):** path proyek **tidak boleh ada spasinya**. `rust-android-gradle` memanggil linker lewat `cmd /c`, dan path berspasi bikin linking gagal (`'E:\...' is not recognized`). Makanya folder ini bernama `ScannerDokumen`, bukan `Scanner Dokumen`.
 
@@ -83,7 +77,7 @@ Cara paling gampang: colok HP lewat USB (aktifkan *USB debugging*), lalu:
 
 Alternatif tanpa kabel: copy `ScannerDokumen-1.4-release.apk` (di root proyek) ke HP, buka file-nya dari File Manager, lalu izinkan *Install from unknown sources* saat diminta.
 
-Versi 1.4 (versionCode 5, `versionName 1.4`) menambahkan: UI ala CamScanner dengan tab Beranda/Alat/Saya yang semuanya berfungsi, kartu ID 2 sisi, scan QR (kamera + galeri), import PDF, tanda tangan geser/resize, ekspor Word (DOCX), pengaturan lengkap, pencarian + "Lihat Semua", dan hapus + undo snackbar. Versi 1.2/1.3 sudah tersupersesi.
+Versi 1.4 (versionCode 5, `versionName 1.4`) mencakup: UI ala CamScanner dengan tab Beranda/Alat/Saya yang semuanya berfungsi, kartu ID 2 sisi, scan QR (kamera + galeri), import PDF, tanda tangan geser/resize, ekspor Word (DOCX), pengaturan lengkap, pencarian + "Lihat Semua", hapus + undo snackbar, editor halaman (tambah/hapus/putar/crop ulang), dan kotak deteksi preview yang sama dengan hasil crop. Versi 1.2/1.3 sudah tersupersesi.
 
 > Keystore release **tidak disertakan** di repo (sengaja diabaikan via `.gitignore`). Untuk build release, siapkan file `keystore.properties` di root proyek berisi `storeFile`, `storePassword`, `keyAlias`, dan `keyPassword`. Jangan pakai kunci testing untuk Play Store — bikin keystore baru kalau mau rilis publik. APK resmi bisa diunduh dari **GitHub Release** repo ini.
 
@@ -92,16 +86,13 @@ Versi 1.4 (versionCode 5, `versionName 1.4`) menambahkan: UI ala CamScanner deng
 Test logika geometri & PDF writer di host (tanpa Android SDK):
 
 ```powershell
-$env:RUSTUP_HOME = "E:\DevTools\rustup"
-$env:CARGO_HOME  = "E:\DevTools\cargo"
-$env:PATH = "$env:CARGO_HOME\bin;E:\DevTools\mingw\mingw64\bin;$env:PATH"
 cd rust
 cargo test --release   # pakai --release supaya path build yang sama dengan APK
 ```
 
 ## Emulator (opsional)
 
-AVD `ScannerTest` (API 35, x86_64) sudah dibuat di `E:\DevTools\avd`. Jalankan:
+AVD `ScannerTest` (API 35, x86_64) bisa dibuat di mesin pengembangan. Jalankan:
 
 ```powershell
 .\emulator.bat
@@ -147,14 +138,19 @@ sourceSets.getByName("main") {
 | `rust/src/imageproc.rs` | deteksi sudut + warp + filter |
 | `rust/src/pdf.rs` | penyusun PDF & text layer |
 | `rust/src/lib.rs` | exported JNI functions |
-| `app/src/main/java/com/rifki/scannerdokumen/NativeScanner.java` | deklarasi `native` (JNI) |
-| `app/src/main/java/com/rifki/scannerdokumen/ui/CameraScreen.kt` | CameraX + overlay deteksi |
-| `app/src/main/java/com/rifki/scannerdokumen/ui/CropScreen.kt` | crop 4 sudut |
-| `app/src/main/java/com/rifki/scannerdokumen/ui/PreviewScreen.kt` | filter + OCR + tanda tangan + aksi ekspor |
-| `app/src/main/java/com/rifki/scannerdokumen/ui/QrScreen.kt` | scan QR CameraX + import galeri (ML Kit barcode) |
-| `app/src/main/java/com/rifki/scannerdokumen/ui/IdCardScreen.kt` | kartu ID depan/belakang |
-| `app/src/main/java/com/rifki/scannerdokumen/ui/SignatureEditor.kt` | gambar + geser/resize tanda tangan |
-| `app/src/main/java/com/rifki/scannerdokumen/ui/HomeScreen.kt` | Beranda/Alat/Saya + pencarian |
-| `app/src/main/java/com/rifki/scannerdokumen/util/DocxExporter.kt` | penulis file DOCX (gambar + teks OCR) |
-| `app/src/main/java/com/rifki/scannerdokumen/util/PdfImporter.kt` | import halaman dari PDF |
-| `app/src/main/java/com/rifki/scannerdokumen/util/SettingsStore.kt` | simpan pengaturan lokal |
+| `app/src/main/java/<package>/NativeScanner.java` | deklarasi `native` (JNI) |
+| `app/src/main/java/<package>/ui/CameraScreen.kt` | CameraX + overlay deteksi + pemetaan koordinat |
+| `app/src/main/java/<package>/ui/CropScreen.kt` | crop 4 sudut (juga dipakai editor) |
+| `app/src/main/java/<package>/ui/PreviewScreen.kt` | filter + OCR + tanda tangan + aksi ekspor |
+| `app/src/main/java/<package>/ui/PageEditorScreen.kt` | editor multi-halaman: tambah/hapus/putar/crop |
+| `app/src/main/java/<package>/ui/QrScreen.kt` | scan QR CameraX + import galeri (ML Kit barcode) |
+| `app/src/main/java/<package>/ui/IdCardScreen.kt` | kartu ID depan/belakang |
+| `app/src/main/java/<package>/ui/SignatureEditor.kt` | gambar + geser/resize tanda tangan |
+| `app/src/main/java/<package>/ui/HomeScreen.kt` | Beranda/Alat/Saya + pencarian |
+| `app/src/main/java/<package>/util/DocxExporter.kt` | penulis file DOCX (gambar + teks OCR) |
+| `app/src/main/java/<package>/util/PdfImporter.kt` | import halaman dari PDF |
+| `app/src/main/java/<package>/util/SettingsStore.kt` | simpan pengaturan lokal |
+
+## Privasi
+
+Tidak ada email, token, kata sandi, atau path lokal pribadi yang disimpan di repo publik. Kredensial build release dibaca dari `keystore.properties` yang diabaikan git. Riwayat commit memakai identitas GitHub `noreply`, bukan email pribadi. Semua dokumen hasil scan diproses dan disimpan di perangkat; tidak diunggah ke mana pun.

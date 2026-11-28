@@ -46,12 +46,29 @@ private val DEFAULT_CORNERS = floatArrayOf(
 @Composable
 fun CropScreen(
     jpeg: ByteArray,
+    initialCorners: FloatArray? = null,
+    onApply: (FloatArray) -> Unit,
+    onBack: () -> Unit,
+) {
+    CropView(
+        jpeg = jpeg,
+        initialCorners = initialCorners,
+        onApply = onApply,
+        onBack = onBack,
+    )
+}
+
+/// Bisa dipakai sebagai layar penuh maupun sebagai overlay di editor halaman.
+@Composable
+fun CropView(
+    jpeg: ByteArray,
+    initialCorners: FloatArray? = null,
     onApply: (FloatArray) -> Unit,
     onBack: () -> Unit,
 ) {
     val bitmap = remember(jpeg) { decodeJpeg(jpeg) }
-    var corners by remember(jpeg) {
-        val detected = try {
+    var corners by remember(jpeg, initialCorners?.contentHashCode()) {
+        val detected = initialCorners ?: try {
             NativeScanner.detectDocument(jpeg)
         } catch (e: Exception) {
             DEFAULT_CORNERS

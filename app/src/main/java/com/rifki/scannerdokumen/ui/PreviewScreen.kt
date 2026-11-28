@@ -77,9 +77,10 @@ fun PreviewScreen(
     jpeg: ByteArray,
     corners: FloatArray,
     settings: AppSettings,
-    onSave: (ScanPage) -> Unit,
+    onSaveDone: (ScanPage) -> Unit,
     onSaveAndScan: (ScanPage) -> Unit,
     onSaveAndImport: (ScanPage) -> Unit,
+    onEdit: (ScanPage) -> Unit,
     onDiscard: () -> Unit,
     onRetake: () -> Unit,
     onRecrop: () -> Unit,
@@ -145,6 +146,10 @@ fun PreviewScreen(
             if (signature != null) {
                 TextButton(onClick = { signature = null }) { Text("Hapus tanda tangan") }
             }
+            TextButton(
+                onClick = { currentPage()?.let(onSaveDone) },
+                enabled = !loading && result != null,
+            ) { Text("Selesai") }
             TextButton(onClick = onDiscard) { Text("Hapus") }
         }
 
@@ -223,9 +228,14 @@ fun PreviewScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PreviewAction(Icons.Default.Add, "Tambah", enabled = !loading && result != null) {
-                currentPage()?.let(onSave)
+                currentPage()?.let(onSaveAndScan)
             }
-            PreviewAction(Icons.Default.Edit, "Edit", enabled = true, onClick = onRecrop)
+            PreviewAction(
+                Icons.Default.Edit,
+                "Edit",
+                enabled = !loading && result != null,
+                onClick = { currentPage()?.let(onEdit) },
+            )
             PreviewAction(Icons.Default.Share, "Bagikan", enabled = !loading && result != null) {
                 currentPage()?.let(onShare)
             }

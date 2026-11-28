@@ -45,6 +45,7 @@ import com.rifki.scannerdokumen.ui.CameraScreen
 import com.rifki.scannerdokumen.ui.CropScreen
 import com.rifki.scannerdokumen.ui.HomeScreen
 import com.rifki.scannerdokumen.ui.IdCardScreen
+import com.rifki.scannerdokumen.ui.PageEditorScreen
 import com.rifki.scannerdokumen.ui.PreviewScreen
 import com.rifki.scannerdokumen.ui.QrScreen
 import com.rifki.scannerdokumen.util.AppSettings
@@ -53,6 +54,7 @@ import com.rifki.scannerdokumen.util.Ocr
 import com.rifki.scannerdokumen.util.PdfExporter
 import com.rifki.scannerdokumen.util.PdfImporter
 import com.rifki.scannerdokumen.util.SettingsStore
+import com.rifki.scannerdokumen.util.rotateJpeg
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,7 +65,8 @@ sealed interface Route {
     data object Camera : Route
     data object Qr : Route
     data object IdCard : Route
-    data class Crop(val jpeg: ByteArray) : Route
+    data object Editor : Route
+    data class Crop(val jpeg: ByteArray, val corners: FloatArray? = null) : Route
     data class Preview(val jpeg: ByteArray, val corners: FloatArray) : Route
 }
 
@@ -72,6 +75,7 @@ private fun Route.depth(): Int = when (this) {
     Route.Camera -> 1
     Route.Qr -> 1
     Route.IdCard -> 1
+    Route.Editor -> 2
     is Route.Crop -> 2
     is Route.Preview -> 3
 }
@@ -217,6 +221,59 @@ fun ScannerApp() {
         }
     }
 
+    fun rotatePage(id: String, degrees: Int) {
+        val index = pages.indexOfFirst { it.id == id }
+        if (index < 0) return
+        scope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                val page = pages[index]
+                val rotated = rotateJpeg(page.jpeg, degrees, settings.jpegQuality)
+                val bitmap = BitmapFactory.decodeByteArray(rotated, 0, rotated.size)
+                val lines = if (settings.ocrEnabled && bitmap != null) {
+                    Ocr.recognize(bitmap)
+                } else {
+                    page.lines
+                }
+                page.copy(
+                    jpeg = rotated,
+                    bitmap = bitmap?.asImageBitmap() ?: page.bitmap,
+                    lines = lines,
+                    corners = FULL_CORNERS.copyOf(),
+                )
+            }
+            pages[index] = updated
+        }
+    }
+
+    fun cropPage(id: String, corners: FloatArray) {
+        val index = pages.indexOfFirst { it.id == id }
+        if (index < 0) return
+        scope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                val page = pages[index]
+                val enhanced = NativeScanner.enhanceDocument(
+                    page.jpeg,
+                    corners,
+                    0,
+                    settings.jpegQuality,
+                )
+                val bitmap = BitmapFactory.decodeByteArray(enhanced, 0, enhanced.size)
+                val lines = if (settings.ocrEnabled && bitmap != null) {
+                    Ocr.recognize(bitmap)
+                } else {
+                    page.lines
+                }
+                page.copy(
+                    jpeg = enhanced,
+                    bitmap = bitmap?.asImageBitmap() ?: page.bitmap,
+                    lines = lines,
+                    corners = FULL_CORNERS.copyOf(),
+                )
+            }
+            pages[index] = updated
+        }
+    }
+
     fun clearPages() {
         if (pages.isEmpty()) return
         val removed = pages.toList()
@@ -322,6 +379,7 @@ fun ScannerApp() {
                         importLauncher.launch(arrayOf("image/*", "application/pdf"))
                     },
                     onAddPage = { route = Route.Camera },
+                    onEditPages = { route = Route.Editor },
                     onDeletePage = { id -> deletePage(id) },
                     onClearPages = { clearPages() },
                     onSavePdf = { saveCurrentAsDocument() },
@@ -334,7 +392,7 @@ fun ScannerApp() {
                 )
 
                 Route.Camera -> CameraScreen(
-                    onCaptured = { route = Route.Crop(it) },
+                    onCaptured = { bytes, corners -> route = Route.Crop(bytes, corners) },
                     onBack = { route = Route.Home },
                 )
 
@@ -347,6 +405,7 @@ fun ScannerApp() {
 
                 is Route.Crop -> CropScreen(
                     jpeg = current.jpeg,
+                    initialCorners = current.corners,
                     onApply = { corners -> route = Route.Preview(current.jpeg, corners) },
                     onBack = { route = Route.Camera },
                 )
@@ -355,7 +414,7 @@ fun ScannerApp() {
                     jpeg = current.jpeg,
                     corners = current.corners,
                     settings = settings,
-                    onSave = { page ->
+                    onSaveDone = { page ->
                         pages.add(page)
                         route = Route.Home
                     },
@@ -367,9 +426,13 @@ fun ScannerApp() {
                         pages.add(page)
                         importLauncher.launch(arrayOf("image/*", "application/pdf"))
                     },
+                    onEdit = { page ->
+                        pages.add(page)
+                        route = Route.Editor
+                    },
                     onDiscard = { route = Route.Home },
                     onRetake = { route = Route.Camera },
-                    onRecrop = { route = Route.Crop(current.jpeg) },
+                    onRecrop = { route = Route.Crop(current.jpeg, current.corners) },
                     onShare = { page -> sharePages(listOf(page)) },
                     onSavePdf = { page ->
                         pages.add(page)
@@ -377,6 +440,19 @@ fun ScannerApp() {
                         route = Route.Home
                     },
                     onToWord = { page -> shareDocx(listOf(page)) },
+                )
+
+                Route.Editor -> PageEditorScreen(
+                    pages = pages,
+                    onDone = { route = Route.Home },
+                    onAddCamera = { route = Route.Camera },
+                    onAddGallery = {
+                        importLauncher.launch(arrayOf("image/*", "application/pdf"))
+                    },
+                    onDeletePage = { id -> deletePage(id) },
+                    onRotatePage = { id, degrees -> rotatePage(id, degrees) },
+                    onCropPage = { id, corners -> cropPage(id, corners) },
+                    onSavePdf = { saveCurrentAsDocument() },
                 )
             }
         }

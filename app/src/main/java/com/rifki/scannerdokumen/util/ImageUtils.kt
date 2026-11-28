@@ -1,7 +1,9 @@
 package com.rifki.scannerdokumen.util
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageFormat
+import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.YuvImage
 import androidx.camera.core.ImageProxy
@@ -60,4 +62,25 @@ fun ImageProxy.toJpegBytes(quality: Int = 92): ByteArray {
         return data
     }
     return toJpeg(quality)
+}
+
+/// Putar JPEG 90 derajat (positif = searah jarum jam) tanpa mengubah file aslinya.
+fun rotateJpeg(bytes: ByteArray, degrees: Int, quality: Int = 92): ByteArray {
+    val source = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        ?: throw IllegalArgumentException("Gagal membaca gambar untuk diputar")
+    val matrix = Matrix().apply {
+        postRotate(degrees.toFloat())
+    }
+    val rotated = Bitmap.createBitmap(
+        source,
+        0,
+        0,
+        source.width,
+        source.height,
+        matrix,
+        true,
+    )
+    val stream = ByteArrayOutputStream()
+    rotated.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(40, 98), stream)
+    return stream.toByteArray()
 }
