@@ -85,7 +85,7 @@ Alternatif tanpa kabel: copy `ScannerDokumen-1.4-release.apk` (di root proyek) k
 
 Versi 1.4 (versionCode 5, `versionName 1.4`) menambahkan: UI ala CamScanner dengan tab Beranda/Alat/Saya yang semuanya berfungsi, kartu ID 2 sisi, scan QR (kamera + galeri), import PDF, tanda tangan geser/resize, ekspor Word (DOCX), pengaturan lengkap, pencarian + "Lihat Semua", dan hapus + undo snackbar. Versi 1.2/1.3 sudah tersupersesi.
 
-> Keystore release **tidak disertakan** di repo (sengaja diabaikan via `.gitignore`). Untuk build release, siapkan keystore lokal sendiri. Jangan pakai kunci testing untuk Play Store — bikin keystore baru kalau mau rilis publik. APK resmi bisa diunduh dari **GitHub Release** repo ini.
+> Keystore release **tidak disertakan** di repo (sengaja diabaikan via `.gitignore`). Untuk build release, siapkan file `keystore.properties` di root proyek berisi `storeFile`, `storePassword`, `keyAlias`, dan `keyPassword`. Jangan pakai kunci testing untuk Play Store — bikin keystore baru kalau mau rilis publik. APK resmi bisa diunduh dari **GitHub Release** repo ini.
 
 > Build pertama akan download crate Rust (`jni`, `image`) dan memakan waktu beberapa menit.
 

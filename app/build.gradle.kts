@@ -1,7 +1,14 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.mozilla.rust-android-gradle.rust-android")
+}
+
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
 }
 
 android {
@@ -20,11 +27,11 @@ android {
 
     signingConfigs {
         create("release") {
-            // Keystore lokal untuk build testing. Jangan dipakai untuk Play Store.
-            storeFile = file("scanner-release.jks")
-            storePassword = "scanner123"
-            keyAlias = "scanner"
-            keyPassword = "scanner123"
+            // Kredensial dibaca dari keystore.properties (diabaikan git), bukan hardcode.
+            storeFile = rootProject.file(keystoreProperties.getProperty("storeFile", "app/scanner-release.jks"))
+            storePassword = keystoreProperties.getProperty("storePassword", "")
+            keyAlias = keystoreProperties.getProperty("keyAlias", "scanner")
+            keyPassword = keystoreProperties.getProperty("keyPassword", "")
         }
     }
 

@@ -12,3 +12,4 @@ app/src/main/jniLibs/
 *.apk
 *.jks
 *.keystore
+keystore.properties
