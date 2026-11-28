@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Bingkai pemindai -->
+    <path
+        android:pathData="M22,42 L22,26 Q22,22 26,22 L42,22 M66,22 L82,22 Q86,22 86,26 L86,42 M86,66 L86,82 Q86,86 82,86 L66,86 M42,86 L26,86 Q22,86 22,82 L22,66"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Halaman dokumen -->
+    <path
+        android:pathData="M38,30 L67,30 L76,39 L76,76 Q76,78 74,78 L38,78 Q36,78 36,76 L36,32 Q36,30 38,30 Z"
+        android:fillColor="#FFFFFFFF" />
+
+    <!-- Lipatan sudut -->
+    <path
+        android:pathData="M67,30 L76,39 L67,39 Z"
+        android:fillColor="#FFFFB300" />
+
+    <!-- Baris teks -->
+    <path
+        android:pathData="M44,49 L68,49 M44,59 L68,59 M44,69 L60,69"
+        android:strokeColor="#FFFFB300"
+        android:strokeWidth="4"
+        android:strokeLineCap="round" />
+</vector>
